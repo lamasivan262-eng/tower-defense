@@ -1651,5 +1651,157 @@
             }
         }
     </script>
+<style>
+/* ===== Winter Festival (Christmas event) ===== */
+#xm-snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 690; }
+.xm-btn { background: linear-gradient(135deg, #9f1239, #14532d) !important; border: 1px solid #fecdd3 !important; box-shadow: 0 10px 30px -8px rgba(190, 18, 60, .6) !important; margin-bottom: 14px; }
+.xm-dot { display: none; width: 9px; height: 9px; border-radius: 50%; background: #fde047; margin-left: 8px; vertical-align: middle; animation: dlp 1.2s infinite; }
+.xm-box { width: 900px; max-width: 96%; }
+.xm-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.xm-tab { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #1d3a4c; background: rgba(255,255,255,.05); color: #94a3b8; font: 700 .95rem 'Chakra Petch', sans-serif; cursor: pointer; }
+.xm-tab:hover { color: #f0f9ff; }
+.xm-tab.on { background: #14532d; color: #f0f9ff; border-color: #86efac; }
+.xm-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.xm-tier { font-size: 1.7rem; font-weight: 900; color: #f0f9ff; }
+.xm-tier small { font-size: .9rem; color: #94a3b8; font-weight: 600; }
+.xm-sub { font-size: .85rem; color: #94a3b8; line-height: 1.5; max-width: 480px; }
+.xm-act { display: flex; gap: 10px; align-items: center; }
+.xm-act .buy-btn { padding: 10px 16px; }
+.xm-pill { padding: 8px 14px; border-radius: 999px; background: rgba(190,18,60,.25); border: 1px solid #fb7185; color: #ffe4e6; font-weight: 700; font-size: .85rem; }
+.xm-bar { height: 12px; border-radius: 8px; background: rgba(255,255,255,.08); overflow: hidden; margin: 10px 0 14px; }
+.xm-bar i { display: block; height: 100%; background: linear-gradient(90deg, #38bdf8, #f0f9ff); }
+.xm-trk { display: flex; gap: 8px; }
+.xm-scr { display: flex; gap: 8px; overflow-x: auto; flex: 1; padding-bottom: 10px; scrollbar-width: thin; }
+.xm-col { display: flex; flex-direction: column; gap: 6px; min-width: 84px; }
+.xm-leg { min-width: 62px; }
+.xm-h { height: 22px; text-align: center; font-weight: 700; font-size: .85rem; color: #64748b; }
+.xm-h.on { color: #7dd3fc; }
+.xm-c { height: 82px; border-radius: 10px; border: 1px solid #1d3a4c; background: rgba(255,255,255,.05); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: .85rem; font-weight: 700; color: #fde047; line-height: 1.3; }
+.xm-c small { display: block; font-size: .7rem; font-weight: 600; color: #cbd5e1; }
+.xm-i { font-size: 1.3rem; }
+.xm-c.fest { border-color: #9f1239; background: rgba(190,18,60,.12); }
+.xm-c.lock { opacity: .4; }
+.xm-c.done { opacity: .5; }
+.xm-c.go { outline: 2px solid #fde047; background: rgba(250,204,21,.16); cursor: pointer; }
+.xm-c.lg { background: none; border: none; color: #94a3b8; font-size: .8rem; }
+.xm-doors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.xm-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: .8rem; color: #94a3b8; }
+.xm-foot .xm-tab { flex: none; padding: 6px 14px; font-size: .8rem; }
+</style>
+<script>
+(() => {
+    /* ===== WINTER FESTIVAL (Christmas event): battle pass, daily gifts, daily quests, snow =====
+       Move the event by editing the two dates below. Rewards you already claimed stay after it ends. */
+    const XM_START = '2026-11-26', XM_END = '2027-01-06', XM_TIERS = 20, XM_XPT = 100, XM_FEST = 250;
+    const XM_PERK = { 5: 50, 10: 50, 15: 75, 20: 125 }; // Festive-track tiers that add starting cash to every run
+    const XM_Q = [{ id: 'w', t: 'Clear 6 waves', n: 6, xp: 40, i: '🌊' }, { id: 'k', t: 'Defeat 150 enemies', n: 150, xp: 40, i: '⛄' }, { id: 'r', t: 'Finish a run', n: 1, xp: 25, i: '🛷' }];
+    const $ = id => document.getElementById(id);
+    const isOn = () => { const t = todayStr(); return t >= XM_START && t <= XM_END; };
+    const X = () => { const x = save.xmas || (save.xmas = {}); x.xp = x.xp || 0; x.cl = x.cl || {}; x.doors = x.doors || 0; x.last = x.last || ''; x.fest = !!x.fest; return x; };
+    const Q = () => { const x = X(), q = x.q || (x.q = {}); if (q.d !== todayStr()) Object.assign(q, { d: todayStr(), w: 0, k: 0, r: 0, done: {} }); return q; };
+    const tierOf = () => Math.min(XM_TIERS, Math.floor(X().xp / XM_XPT));
+    const freeC = t => (15 + 3 * t) * (t % 5 ? 1 : 2), festC = t => 20 + 5 * t;
+    const cash = () => Object.keys(X().cl).reduce((s, k) => s + (k[0] === 'p' ? XM_PERK[+k.slice(1)] || 0 : 0), 0);
+    const doorC = n => n === 12 ? 250 : 20 + 10 * n, doorX = n => n === 12 ? 150 : 30 + 5 * n;
+    const doorReady = () => isOn() && X().last !== todayStr() && X().doors < 12;
+    const claimable = () => { const x = X(), t = tierOf(), a = []; for (let i = 1; i <= t; i++) { if (!x.cl['f' + i]) a.push('f' + i); if (x.fest && !x.cl['p' + i]) a.push('p' + i); } return a; };
+    let xmRun = 0, tab = 'pass', snowOn = true, snowRun = false;
+    try { const v = localStorage.getItem('td_snow'); snowOn = v ? v === '1' : !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) {}
+
+    /* --- UI shell: snow layer, event modal, title-screen button --- */
+    $('app-container').insertAdjacentHTML('beforeend', '<canvas id="xm-snow" width="1100" height="750"></canvas><div id="xm-modal" class="modal"><div class="shop-content xm-box"><div class="shop-header"><h2>WINTER FESTIVAL</h2><span class="coin" style="font-size:1.4rem">◈ <span id="xm-coins">0</span></span><button class="close-btn" onclick="closeModals()">×</button></div><div class="xm-tabs" id="xm-tabs"></div><div id="xm-body"></div><div class="xm-foot" id="xm-foot"></div></div></div>');
+    document.querySelector('#title-screen .menu-row').insertAdjacentHTML('beforebegin', '<button class="btn-large xm-btn" id="xm-open">🎄 Winter Festival' + (isOn() ? '' : ' (ended)') + ' <span class="xm-dot" id="xm-dot"></span></button>');
+    const dot = () => { $('xm-dot').style.display = (doorReady() || claimable().length) ? 'inline-block' : 'none'; };
+
+    /* --- Frost XP, quests, claiming --- */
+    function addXP(v, inRun) {
+        const b = tierOf(); X().xp += v; if (inRun) xmRun += v;
+        const a = tierOf(); if (a > b) { sfx('upgrade'); toast('🎄 Festival tier ' + a + ' reached'); }
+    }
+    function quest(id, d) {
+        if (cheated || !isOn()) return;
+        const q = Q(); q[id] += d;
+        XM_Q.forEach(z => { if (q[z.id] >= z.n && !q.done[z.id]) { q.done[z.id] = 1; addXP(z.xp, true); toast('❄ Quest done: ' + z.t + ' · +' + z.xp + ' Frost XP'); persist(); } });
+    }
+    function claim(k) {
+        const x = X(), t = +k.slice(1), f = k[0] === 'f';
+        if (x.cl[k] || t > tierOf() || (!f && !x.fest)) return false;
+        save.coins += f ? freeC(t) : festC(t); x.cl[k] = 1; return true;
+    }
+
+    /* --- Hooks into the existing game: wave clear, kills, run end, run start, modal close --- */
+    const _wc = waveCleared, _ok = onKill, _fr = finishRun, _sg = startGame, _cm = closeModals;
+    waveCleared = function () { if (!cheated && isOn()) { addXP(8 + 4 * (TIER[diffKey] || 1), true); quest('w', 1); persist(); } _wc.apply(this, arguments); };
+    onKill = function () { _ok.apply(this, arguments); quest('k', 1); };
+    finishRun = function (won, show) {
+        _fr.apply(this, arguments);
+        if (cheated || !isOn()) return;
+        addXP(won ? 60 : 15, true); quest('r', 1); persist();
+        if (show) $('go-stats').insertAdjacentHTML('beforeend', '<br><span style="color:#7dd3fc">❄ +' + xmRun + ' Frost XP this run</span>');
+    };
+    startGame = function () { _sg.apply(this, arguments); xmRun = 0; const c = cash(); if (c) { money += c; updateUI(); } };
+    closeModals = function () { _cm.apply(this, arguments); $('xm-modal').style.display = 'none'; };
+
+    /* --- Rendering --- */
+    function cell(k, t, x, tier) {
+        const f = k === 'f', c = f ? freeC(t) : festC(t), perk = f ? 0 : XM_PERK[t], key = k + t, got = x.cl[key], ok = t <= tier && (f || x.fest);
+        return `<div class="xm-c${f ? '' : ' fest'} ${got ? 'done' : ok ? 'go' : 'lock'}" data-k="${key}"><span class="xm-i">${f ? (t % 5 ? '🍪' : '🎁') : (t === XM_TIERS ? '👑' : t % 5 ? '🍬' : '⭐')}</span>◈ ${c}${perk ? `<small>+$${perk} start cash</small>` : ''}${got ? '<small>✓ Claimed</small>' : ''}</div>`;
+    }
+    function render() {
+        const x = X(), tier = tierOf(), keep = $('xm-scr') ? $('xm-scr').scrollLeft : null;
+        $('xm-coins').textContent = save.coins;
+        $('xm-tabs').innerHTML = [['pass', 'Battle pass'], ['gifts', 'Daily gifts'], ['quests', 'Daily quests']].map(([k, n]) => '<button class="xm-tab' + (tab === k ? ' on' : '') + '" data-t="' + k + '">' + n + '</button>').join('');
+        let h = '';
+        if (tab === 'pass') {
+            const into = tier >= XM_TIERS ? XM_XPT : X().xp % XM_XPT, n = claimable().length;
+            h += `<div class="xm-top"><div><div class="xm-tier">Tier ${tier} <small>of ${XM_TIERS}</small></div><div class="xm-sub">${tier >= XM_TIERS ? 'Pass complete.' : '❄ ' + into + ' / ' + XM_XPT + ' Frost XP to tier ' + (tier + 1) + '.'} Earn Frost XP from waves, finished runs, daily gifts and quests.</div></div><div class="xm-act">`
+                + (x.fest ? '<span class="xm-pill">Festive track unlocked</span>' : `<button class="buy-btn" id="xm-unlock"${save.coins < XM_FEST ? ' disabled' : ''}>Unlock Festive track · ◈ ${XM_FEST}</button>`)
+                + `<button class="buy-btn" id="xm-all"${n ? '' : ' disabled'}>Claim all${n ? ' (' + n + ')' : ''}</button></div></div>`
+                + `<div class="xm-bar"><i style="width:${into}%"></i></div>`
+                + '<div class="xm-trk"><div class="xm-col xm-leg"><div class="xm-h"></div><div class="xm-c lg">Free</div><div class="xm-c lg fest">Festive</div></div><div class="xm-scr" id="xm-scr">';
+            for (let t = 1; t <= XM_TIERS; t++) h += `<div class="xm-col"><div class="xm-h${t <= tier ? ' on' : ''}">${t}</div>${cell('f', t, x, tier)}${cell('p', t, x, tier)}</div>`;
+            h += '</div></div>';
+        } else if (tab === 'gifts') {
+            const rdy = doorReady(), nx = new Date(); nx.setHours(24, 0, 0, 0); const ms = nx - new Date();
+            h += '<div class="xm-sub" style="margin-bottom:12px">Open one gift every day. Each gift adds coins and Frost XP, and gift 12 is the big one. Missing a day never resets your progress.</div><div class="xm-doors">';
+            for (let n = 1; n <= 12; n++) { const done = n <= x.doors, now = rdy && n === x.doors + 1; h += `<div class="dl-day${done ? ' done' : ''}${now ? ' now' : ''}"><div class="dl-n">Gift ${n}</div><div class="dl-c">◈ ${doorC(n)}</div><div class="dl-s">❄ ${doorX(n)} XP${done ? ' ✓' : n === 12 ? ' ★' : ''}</div></div>`; }
+            h += `</div><div style="text-align:center;margin-top:18px"><button class="buy-btn" id="xm-door" style="max-width:260px"${rdy ? '' : ' disabled'}>${x.doors >= 12 ? 'All gifts opened' : rdy ? 'Open gift ' + (x.doors + 1) : isOn() ? 'Opened today' : 'Event ended'}</button><div class="xm-sub" style="margin:10px auto 0">${x.doors < 12 && isOn() && !rdy ? 'Next gift in ' + Math.floor(ms / 36e5) + 'h ' + Math.floor(ms % 36e5 / 6e4) + 'm' : ''}</div></div>`;
+        } else {
+            const q = Q();
+            h += XM_Q.map(z => `<div class="ach-row${q.done[z.id] ? ' done' : ''}"><div style="font-size:1.4rem">${z.i}</div><div><div class="ach-n">${z.t}</div><div class="ach-d">${Math.min(q[z.id], z.n)} / ${z.n}${q.done[z.id] ? ' · done' : ''}</div></div><div class="ach-r" style="color:#7dd3fc">❄ ${z.xp}</div></div>`).join('')
+                + '<div class="xm-sub" style="margin-top:12px">Quests reset every day at midnight. Dev mode runs do not count.</div>';
+        }
+        $('xm-body').innerHTML = h;
+        const s = $('xm-scr'); if (s) s.scrollLeft = keep === null ? Math.max(0, (tier - 2) * 92) : keep;
+        const end = new Date(XM_END + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        $('xm-foot').innerHTML = '<span>' + (isOn() ? 'Event ends ' + end + '. Rewards you claim are yours to keep.' : 'This event has ended. You can still claim what you earned.') + '</span><button class="xm-tab" id="xm-snow-btn">❄ Snow: ' + (snowOn ? 'on' : 'off') + '</button>';
+        dot();
+    }
+    $('xm-open').onclick = () => { sfx('click'); Q(); render(); $('xm-modal').style.display = 'flex'; };
+    $('xm-tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; sfx('click'); render(); } };
+    $('xm-foot').onclick = e => { if (e.target.closest('#xm-snow-btn')) { snowOn = !snowOn; try { localStorage.setItem('td_snow', snowOn ? '1' : '0'); } catch (_) {} if (snowOn) snowStart(); sfx('click'); render(); } };
+    $('xm-body').onclick = e => {
+        const x = X(), c = e.target.closest('[data-k]'), b = e.target.closest('button'); let ok = false;
+        if (c && c.classList.contains('go')) ok = claim(c.dataset.k);
+        else if (b && b.id === 'xm-all') claimable().forEach(k => { ok = claim(k) || ok; });
+        else if (b && b.id === 'xm-unlock' && save.coins >= XM_FEST) { save.coins -= XM_FEST; x.fest = true; sfx('upgrade'); toast('🎄 Festive track unlocked'); persist(); refreshMenu(); render(); return; }
+        else if (b && b.id === 'xm-door' && doorReady()) { const n = x.doors + 1; x.doors = n; x.last = todayStr(); save.coins += doorC(n); addXP(doorX(n)); sfx(n === 12 ? 'win' : 'coin'); persist(); refreshMenu(); render(); return; }
+        if (ok) { sfx('coin'); persist(); refreshMenu(); render(); }
+    };
+
+    /* --- Falling snow (separate overlay canvas, off by default for reduced-motion users) --- */
+    const sx = $('xm-snow').getContext('2d'), fl = Array.from({ length: 70 }, () => ({ x: Math.random() * 1100, y: Math.random() * 750, r: 1 + Math.random() * 2.2, v: .35 + Math.random() * .8, p: Math.random() * 6.3 }));
+    function snow() {
+        sx.clearRect(0, 0, 1100, 750);
+        if (!snowOn || !isOn()) { snowRun = false; return; }
+        sx.fillStyle = 'rgba(240,249,255,.85)';
+        fl.forEach(f => { f.y += f.v; f.p += .02; f.x += Math.sin(f.p) * .4; if (f.y > 755) { f.y = -5; f.x = Math.random() * 1100; } sx.beginPath(); sx.arc(f.x, f.y, f.r, 0, 6.283); sx.fill(); });
+        requestAnimationFrame(snow);
+    }
+    function snowStart() { if (!snowRun) { snowRun = true; snow(); } }
+    dot(); setInterval(dot, 2000); snowStart();
+})();
+</script>
+
 </body>
 </html>
